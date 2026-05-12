@@ -1,0 +1,43 @@
+public class ContactHandler {
+
+    public static void checkPrimaryContact(List<Contact> newList){
+
+        Set<Id> accIds = new Set<Id>();
+
+        // Step 1: Collect Account Ids where Primary = true
+        for(Contact con : newList){
+            if(con.Primary__c == true && con.AccountId != null){
+                accIds.add(con.AccountId);
+            }
+        }
+
+        if(accIds.isEmpty()) return;
+
+        // Step 2: Query existing Primary Contacts
+        Map<Id, Contact> existingPrimaryMap = new Map<Id, Contact>();
+
+        for(Contact c : [
+            SELECT Id, AccountId 
+            FROM Contact 
+            WHERE AccountId IN :accIds AND Primary__c = true
+        ]){
+            existingPrimaryMap.put(c.AccountId, c);
+        }
+
+        // Step 3: Validation
+        for(Contact con : newList){
+            if(con.Primary__c == true && con.AccountId != null){
+
+                if(existingPrimaryMap.containsKey(con.AccountId)){
+
+                    Contact existing = existingPrimaryMap.get(con.AccountId);
+
+                    // Ignore same record in update
+                    if(existing.Id != con.Id){
+                        con.addError('Only one Primary Contact is allowed per Account.');
+                    }
+                }
+            }
+        }
+    }
+}
